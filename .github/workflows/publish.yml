@@ -49,12 +49,16 @@ jobs:
                   TAG: ${{ steps.version.outputs.tag }}
               run: git push --atomic origin HEAD:main "$TAG"
 
-            # the anthropic directory tracks this branch, whose root is plugins/playcanvas
+            # the anthropic directory tracks this branch, whose root is plugins/playcanvas; its policy
+            # refuses text updates to plugins that ship images, so they stay out of this tree
             - name: Update directory branch
               env:
                   TAG: ${{ steps.version.outputs.tag }}
               run: |
-                  TREE=$(git rev-parse HEAD:plugins/playcanvas)
+                  export GIT_INDEX_FILE=$(mktemp -u)
+                  git read-tree HEAD:plugins/playcanvas
+                  git ls-files -z -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.ico' '*.svg' | xargs -0r git rm -q --cached --
+                  TREE=$(git write-tree)
                   PARENT=()
                   if git fetch -q --depth 1 origin directory; then PARENT=(-p FETCH_HEAD); fi
                   git push origin "$(git commit-tree "$TREE" "${PARENT[@]}" -m "$TAG"):refs/heads/directory"
